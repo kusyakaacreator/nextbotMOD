@@ -17,9 +17,10 @@ public final class ClientEvents {
     public static final KeyMapping WALL_RUN = new KeyMapping("key.ultimateescape.wall_run", GLFW.GLFW_KEY_C, "key.categories.ultimateescape");
     public static final KeyMapping SLIDE = new KeyMapping("key.ultimateescape.slide", GLFW.GLFW_KEY_X, "key.categories.ultimateescape");
     public static final KeyMapping BOOST = new KeyMapping("key.ultimateescape.boost", GLFW.GLFW_KEY_LEFT_CONTROL, "key.categories.ultimateescape");
+    public static final KeyMapping EDITOR = new KeyMapping("key.ultimateescape.editor", GLFW.GLFW_KEY_M, "key.categories.ultimateescape");
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) { event.registerEntityRenderer(ModEntities.NEXTBOT.get(), NextbotRenderer::new); }
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent event) {
-        event.register(DASH); event.register(WALL_JUMP); event.register(WALL_RUN); event.register(SLIDE); event.register(BOOST);
+        event.register(DASH); event.register(WALL_JUMP); event.register(WALL_RUN); event.register(SLIDE); event.register(BOOST); event.register(EDITOR);
     }
     private ClientEvents() {}
 }

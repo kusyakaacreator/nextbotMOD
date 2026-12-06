@@ -6,5 +6,6 @@
   "key.ultimateescape.wall_jump": "Прыжок от стены",
   "key.ultimateescape.wall_run": "Бег по стене",
   "key.ultimateescape.slide": "Подкат",
-  "key.ultimateescape.boost": "Ускоренный бег"
+  "key.ultimateescape.boost": "Ускоренный бег",
+  "key.ultimateescape.editor": "Открыть редактор Nextbot (профили)"
 }

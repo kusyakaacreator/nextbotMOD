@@ -16,6 +16,7 @@ public final class ClientInputEvents {
         while (ClientEvents.DASH.consumeClick()) MovementNetwork.send(MovementActionPacket.Action.DASH);
         while (ClientEvents.WALL_JUMP.consumeClick()) MovementNetwork.send(MovementActionPacket.Action.WALL_JUMP);
         while (ClientEvents.SLIDE.consumeClick()) MovementNetwork.send(MovementActionPacket.Action.SLIDE);
+        while (ClientEvents.EDITOR.consumeClick()) Minecraft.getInstance().setScreen(new NextbotEditorScreen());
     }
     @SubscribeEvent public static void onClientTick(TickEvent.ClientTickEvent event) {
         if(event.phase!=TickEvent.Phase.END) return;

@@ -15,6 +15,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.monster.PathfinderMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -28,10 +29,13 @@ public class NextbotEntity extends PathfinderMob {
     private static final EntityDataAccessor<Float> IMAGE_HEIGHT = SynchedEntityData.defineId(NextbotEntity.class, EntityDataSerializers.FLOAT);
     private double chaseSpeed = 1.0D;
     private float contactDamage = 1000.0F;
+    private Vec3 lastKnownTargetPosition;
+    private int lostTargetTicks;
 
     public NextbotEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         getNavigation().setCanOpenDoors(true);
+        getNavigation().setCanPassDoors(true);
         setPersistenceRequired();
     }
 
@@ -58,22 +62,91 @@ public class NextbotEntity extends PathfinderMob {
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, false));
     }
 
+    /**
+     * Persistent pursuit goal. It remembers the last observed target position for a
+     * short time, periodically refreshes paths, and restarts navigation if the mob
+     * stops making progress (for example after a door or corner blocks its route).
+     * Vanilla GroundPathNavigation supplies stair/step node evaluation.
+     */
     private final class ChaseGoal extends Goal {
         private int repathDelay;
+        private int stuckCheckDelay;
+        private int stuckTicks;
+        private Vec3 previousPosition = Vec3.ZERO;
+
         private ChaseGoal() { setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK)); }
-        @Override public boolean canUse() { return getTarget() != null && getTarget().isAlive(); }
-        @Override public boolean canContinueToUse() { return canUse(); }
-        @Override public void start() { repathDelay = 0; }
+
+        @Override public boolean canUse() {
+            LivingEntity target = getTarget();
+            return target != null && target.isAlive();
+        }
+
+        @Override public boolean canContinueToUse() {
+            LivingEntity target = getTarget();
+            return (target != null && target.isAlive()) || (lastKnownTargetPosition != null && lostTargetTicks > 0);
+        }
+
+        @Override public void start() {
+            repathDelay = 0;
+            stuckCheckDelay = 20;
+            stuckTicks = 0;
+            previousPosition = position();
+            lostTargetTicks = 100;
+        }
+
         @Override public void tick() {
             LivingEntity target = getTarget();
-            if (target == null) return;
-            getLookControl().setLookAt(target, 30.0F, 30.0F);
+            Vec3 destination;
+            if (target != null && target.isAlive()) {
+                lastKnownTargetPosition = target.position();
+                lostTargetTicks = 100;
+                destination = target.position();
+                getLookControl().setLookAt(target, 30.0F, 30.0F);
+            } else {
+                if (lostTargetTicks-- <= 0 || lastKnownTargetPosition == null) {
+                    getNavigation().stop();
+                    return;
+                }
+                destination = lastKnownTargetPosition;
+                getLookControl().setLookAt(destination.x, destination.y, destination.z, 20.0F, 20.0F);
+            }
+
             if (--repathDelay <= 0) {
-                repathDelay = 4 + getRandom().nextInt(4);
-                getNavigation().moveTo(target, chaseSpeed);
+                // Repath frequently enough to react to turns and moving targets,
+                // without rebuilding the path every game tick.
+                repathDelay = 5;
+                if (target != null && target.isAlive()) {
+                    getNavigation().moveTo(target, chaseSpeed);
+                } else {
+                    getNavigation().moveTo(destination.x, destination.y, destination.z, chaseSpeed);
+                }
+            }
+
+            if (--stuckCheckDelay <= 0) {
+                stuckCheckDelay = 20;
+                double movedSqr = position().distanceToSqr(previousPosition);
+                boolean needsMovement = destination.distanceToSqr(position()) > 2.25D;
+                if (needsMovement && movedSqr < 0.04D) stuckTicks += 20;
+                else stuckTicks = 0;
+                previousPosition = position();
+
+                if (stuckTicks >= 40) {
+                    // Force a fresh path calculation after a blocked/stale path.
+                    getNavigation().stop();
+                    if (target != null && target.isAlive()) getNavigation().moveTo(target, chaseSpeed);
+                    else getNavigation().moveTo(destination.x, destination.y, destination.z, chaseSpeed);
+                    stuckTicks = 0;
+                    repathDelay = 8;
+                }
             }
         }
-        @Override public void stop() { getNavigation().stop(); }
+
+        @Override public void stop() {
+            getNavigation().stop();
+            lostTargetTicks = 0;
+            lastKnownTargetPosition = null;
+            stuckTicks = 0;
+        }
     }
 
     @Override public boolean doHurtTarget(Entity target) {

@@ -22,6 +22,12 @@ public final class MovementNetwork {
     public static void send(MovementActionPacket.Action action, boolean pressed) {
         CHANNEL.sendToServer(new MovementActionPacket(action, pressed));
     }
+    /** Abilities are enabled by default until the player explicitly toggles one off. */
+    public static boolean isAbilityEnabled(ServerPlayer player, String ability) {
+        String key = "ue_ability_" + ability;
+        var data = player.getPersistentData();
+        return !data.contains(key) || data.getBoolean(key);
+    }
     private static boolean ready(ServerPlayer p, String key, int cooldown) {
         long now=p.level().getGameTime();
         if (p.getPersistentData().getLong(key)>now) return false;
@@ -31,27 +37,27 @@ public final class MovementNetwork {
         if (p.isSpectator() || p.isPassenger()) return;
         var data=p.getPersistentData(); Vec3 v=p.getDeltaMovement();
         switch(action) {
-            case BOOST -> data.putBoolean("ue_boost", pressed);
+            case BOOST -> data.putBoolean("ue_boost", isAbilityEnabled(p, "boost") && pressed);
             case WALL_RUN -> {
-                data.putBoolean("ue_wallrun", pressed);
+                data.putBoolean("ue_wallrun", isAbilityEnabled(p, "wall_run") && pressed);
                 data.putLong("ue_wallrun_start", pressed ? p.level().getGameTime() : 0L);
             }
             case DASH -> {
-                if (!pressed || !ready(p,"ue_dash_cd",18)) return;
+                if (!isAbilityEnabled(p, "dash") || !pressed || !ready(p,"ue_dash_cd",18)) return;
                 Vec3 dir=p.getLookAngle().multiply(1,0,1);
                 if(dir.lengthSqr()<0.001) return; dir=dir.normalize();
                 p.setDeltaMovement(v.x*0.35+dir.x*1.55, Math.max(v.y,0.16), v.z*0.35+dir.z*1.55);
                 p.fallDistance=0; p.hurtMarked=true;
             }
             case WALL_JUMP -> {
-                if(!pressed || p.onGround() || !p.horizontalCollision || !ready(p,"ue_wall_cd",7)) return;
+                if(!isAbilityEnabled(p, "wall_jump") || !pressed || p.onGround() || !p.horizontalCollision || !ready(p,"ue_wall_cd",7)) return;
                 Vec3 away=p.getLookAngle().multiply(-1,0,-1);
                 if(away.lengthSqr()<0.001) away=new Vec3(-v.x,0,-v.z);
                 if(away.lengthSqr()<0.001) return; away=away.normalize();
                 p.setDeltaMovement(away.x*0.82,0.72,away.z*0.82); p.fallDistance=0; p.hurtMarked=true;
             }
             case WALL_BOUNCE -> {
-                if (!pressed || p.onGround() || !p.horizontalCollision || !ready(p, "ue_bounce_cd", 9)) return;
+                if (!isAbilityEnabled(p, "wall_bounce") || !pressed || p.onGround() || !p.horizontalCollision || !ready(p, "ue_bounce_cd", 9)) return;
                 double speed = Math.sqrt(v.x * v.x + v.z * v.z);
                 // A fast approach produces a stronger rebound, but the impulse is capped.
                 double strength = Math.max(0.48D, Math.min(1.18D, 0.48D + speed * 0.42D));
@@ -66,12 +72,12 @@ public final class MovementNetwork {
                 p.hurtMarked = true;
             }
             case DOUBLE_JUMP -> {
-                if(!pressed || p.onGround() || data.getBoolean("ue_double_used") || !ready(p,"ue_double_cd",3)) return;
+                if(!isAbilityEnabled(p, "double_jump") || !pressed || p.onGround() || data.getBoolean("ue_double_used") || !ready(p,"ue_double_cd",3)) return;
                 p.setDeltaMovement(v.x*1.08,0.68,v.z*1.08); data.putBoolean("ue_double_used",true);
                 p.fallDistance=0; p.hurtMarked=true;
             }
             case SLIDE -> {
-                if(!pressed || !p.onGround() || !ready(p,"ue_slide_cd",28)) return;
+                if(!isAbilityEnabled(p, "slide") || !pressed || !p.onGround() || !ready(p,"ue_slide_cd",28)) return;
                 Vec3 dir=p.getLookAngle().multiply(1,0,1);
                 if(dir.lengthSqr()<0.001) return; dir=dir.normalize();
                 p.setDeltaMovement(v.x*0.55+dir.x*1.15,v.y,v.z*0.55+dir.z*1.15);

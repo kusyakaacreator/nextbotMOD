@@ -74,6 +74,26 @@ public final class NextbotCommands {
                 else profiles.forEach(profile -> context.getSource().sendSuccess(() -> Component.literal(profile.id() + " — " + profile.name() + " (скорость " + profile.speed() + ")"), false));
                 return profiles.size();
             }))
+            .then(Commands.literal("parkour")
+                .then(Commands.argument("ability", StringArgumentType.word()).executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    String ability = StringArgumentType.getString(context, "ability").toLowerCase(java.util.Locale.ROOT);
+                    if (!java.util.Set.of("dash", "wall_jump", "wall_bounce", "double_jump", "slide", "wall_run", "boost", "air_control").contains(ability)) {
+                        context.getSource().sendFailure(Component.literal("Способность: dash, wall_jump, wall_bounce, double_jump, slide, wall_run или boost, air_control."));
+                        return 0;
+                    }
+                    var data = player.getPersistentData();
+                    String key = "ue_ability_" + ability;
+                    boolean currentlyEnabled = !data.contains(key) || data.getBoolean(key);
+                    boolean enabled = !currentlyEnabled;
+                    data.putBoolean(key, enabled);
+                    if (!enabled && ability.equals("boost")) data.putBoolean("ue_boost", false);
+                    if (!enabled && ability.equals("wall_run")) data.putBoolean("ue_wallrun", false);
+                    if (!enabled && ability.equals("slide")) data.putLong("ue_slide_until", 0L);
+                    String state = enabled ? "включена" : "отключена";
+                    context.getSource().sendSuccess(() -> Component.literal("Способность " + ability + " " + state + " для вашего персонажа."), false);
+                    return 1;
+                })))
             .then(Commands.literal("reload").requires(source -> source.hasPermission(2)).executes(context -> {
                 NextbotProfiles.load();
                 context.getSource().sendSuccess(() -> Component.literal("Библиотека Nextbot перезагружена."), true);
